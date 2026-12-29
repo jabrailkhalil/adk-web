@@ -1,0 +1,39 @@
+name: Compare base and pull requests
+on:
+  push:
+    branches: [verify/dec29-adk-web]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: main
+            sha: 33b24b46069d4c9f7fa8aeba5f7728c3fcbb057c
+          - label: merge-539
+            sha: 6495a3fe1f4bd7fa5659517fbb10d25e87626c38
+          - label: head-539
+            sha: 84343f931f08b47056b794edd28e5b86d5c574d2
+          - label: merge-540
+            sha: c50de990734b3cd6323d28ac48c8c359567e79cf
+          - label: head-540
+            sha: 18a5aac0d0c53a52b874f711ee2630b8aa509593
+    name: ${{ matrix.label }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          repository: google/adk-web
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ matrix.sha }}"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 'lts/*'
+      - run: npm ci
+      - id: tests
+        run: npm run test -- --no-watch --no-progress --browsers=ChromeHeadlessCI
+      - if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: npm run build
